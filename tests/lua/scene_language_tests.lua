@@ -101,6 +101,14 @@ local web = { wp_type = "web", resource = workshop .. "1" }
 assert(wallpaper.properties(web, ctx).language.value == "1")
 assert(wallpaper.apply(web, ctx).default_user_properties.language == nil)
 
+env = { HOME = "/home/u" }
+local sandbox_assets = "/home/u/.var/app/org.waywallen.waywallen/Steam/steamapps/common/wallpaper_engine/assets"
+local original_exists = ctx.fs.exists
+ctx.fs.exists = function(path) return path == sandbox_assets or original_exists(path) end
+assert(wallpaper.apply(entry, ctx).extras.assets == sandbox_assets)
+ctx.fs.exists = original_exists
+env = {}
+
 projects[base] = nil
 local video = { wp_type = "video", resource = workshop .. "1/movie.mp4" }
 assert(wallpaper.properties(video, ctx) == nil)

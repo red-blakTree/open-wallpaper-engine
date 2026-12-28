@@ -353,6 +353,8 @@ local function we_assets(ctx)
         home .. "/.steam/steam",
         home .. "/.steam/root",
         home .. "/.var/app/com.valvesoftware.Steam/data/Steam",
+        home .. "/.var/app/org.waywallen.waywallen/Steam",
+        home .. "/.var/app/org.waywallen.waywallen/data/Steam",
     }
     for _, root in ipairs(roots) do
         local p = root .. project_util.ASSETS_REL
