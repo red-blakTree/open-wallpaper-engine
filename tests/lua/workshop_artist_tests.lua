@@ -28,7 +28,8 @@ local api = import("wallpaper_engine.api")
 local map = import("wallpaper_engine.map")
 local discover = import("wallpaper_engine.discover")
 local elements
-local ctx = { http = {}, html = { query = function(html, selector)
+local env = {}
+local ctx = { env = function(name) return env[name] end, http = {}, html = { query = function(html, selector)
     assert(html == "author" and selector:find(".workshopItemPreviewHolder[id]", 1, true))
     return elements
 end } }
@@ -54,6 +55,11 @@ function ctx.http:get(url) return request(url) end
 function ctx.http:post(url) return request(url) end
 local function reply(items, total)
     responses[#responses + 1] = { result = 1, publishedfiledetails = items or {}, total = total or 0 }
+end
+local function download_field(detail)
+    for _, field in ipairs(detail.fields or {}) do
+        if field.key == "download_command" then return field end
+    end
 end
 local function page(ids, total)
     local nodes = {}
@@ -86,6 +92,9 @@ assert(result.items[1].author == "Artist" and result.items[1].author_avatar_url 
 local detail = discover.details(ctx, "1")
 assert(#requests == 2 and detail.author_id == id and detail.author == "Artist")
 assert(detail.author_avatar_url == result.items[1].author_avatar_url and detail.author_url:find(id, 1, true))
+local command = download_field(detail)
+assert(command and command.label == "Download command")
+assert(command.value == "python3 scripts/owe-download.py 1")
 
 page({"1"}, 31)
 reply({ item })
@@ -107,6 +116,13 @@ assert(requests[5].url:find("QueryFiles", 1, true))
 assert(query.query_type == "3" and query.days == "7" and query.search_text == "cloud" and query.steamid == nil)
 local fallback = map.details(item)
 assert(fallback.author_id == id and fallback.author == id and fallback.author_avatar_url == "")
+assert(download_field(fallback).value == "python3 scripts/owe-download.py 1")
+env.FLATPAK_ID = "org.waywallen.waywallen"
+assert(download_field(map.details(item, nil, ctx)).value == "python3 scripts/owe-download.py --flatpak 1")
+env.FLATPAK_ID = nil
+env.container = "flatpak"
+assert(download_field(map.details(item, nil, ctx)).value == "python3 scripts/owe-download.py --flatpak 1")
+env.container = nil
 reply({ item, { publishedfileid = "9", result = 15, language = 0 }, other }, 3)
 result = discover.search(ctx, { sort = "trend_day" })
 assert(#result.items == 2 and result.items[1].id == "1" and result.items[2].id == "2")

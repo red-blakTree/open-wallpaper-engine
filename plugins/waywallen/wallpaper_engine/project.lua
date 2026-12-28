@@ -99,15 +99,20 @@ function M.resolver(ctx)
     end
 
     local function base_at(root, dependency)
-        local dir = root .. M.WORKSHOP .. "/" .. dependency
-        local manifest = read(dir)
-        if not manifest or manifest.preset ~= nil then return nil end
-        local wp_type, resource = classify(ctx, dir, manifest)
-        if wp_type then
-            return {
-                wp_type = wp_type, resource = resource, manifest = manifest, project_dir = dir,
-                library_root = root,
-            }
+        for _, dir in ipairs({
+            root .. M.WORKSHOP .. "/" .. dependency,
+            root .. "/" .. dependency, -- flat download directory
+        }) do
+            local manifest = read(dir)
+            if manifest and manifest.preset == nil then
+                local wp_type, resource = classify(ctx, dir, manifest)
+                if wp_type then
+                    return {
+                        wp_type = wp_type, resource = resource, manifest = manifest, project_dir = dir,
+                        library_root = root,
+                    }
+                end
+            end
         end
     end
 
@@ -140,9 +145,9 @@ function M.resolver(ctx)
     end
 
     return {
-        scan = function(dir, root, is_workshop)
+        scan = function(dir, root, resolve_presets)
             local manifest = read(dir)
-            if is_workshop and manifest and manifest.preset ~= nil then
+            if resolve_presets and manifest and manifest.preset ~= nil then
                 local base, err = resolve_preset(dir, manifest, root)
                 if not base then return nil, err end
                 return {

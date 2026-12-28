@@ -1,6 +1,6 @@
 # Open Wallpaper Engine
 
-<a href="README.md">English README</a>
+<a href="README.md">中文 README</a> | <a href="README.EN.md">English README</a>
 
 Создано ради интереса.
 
@@ -26,6 +26,54 @@
 
 Если вы собирали Waywallen самостоятельно, [соберите и установите плагин](BUILD.md#plugin-bundle).
 Если Waywallen установлен из репозитория дистрибутива, установите соответствующий пакет плагина.
+
+### Загрузка из Мастерской без Steam
+
+Waywallen может находить обои Мастерской без клиента Steam. Для загрузки
+по-прежнему нужен аккаунт Steam с Wallpaper Engine: при первом входе в SteamCMD
+потребуются пароль и код Steam Guard (и подтверждение в мобильном приложении,
+если оно включено); далее SteamCMD кеширует сеанс.
+
+Требуется Python 3 и системный `steamcmd` либо `steamcmd_linux.tar.gz` из
+репозитория (`--archive`). Встроенному 32-битному бинарному файлу нужна 32-битная
+glibc (`glibc-32bit` в openSUSE, `glibc.i686` в Fedora, `libc6:i386` в
+Debian/Ubuntu).
+
+```bash
+# Распакуйте встроенный SteamCMD (пропустите, если установлен системный steamcmd)
+mkdir -p ~/.cache/owe-download/steamcmd
+tar -xzf steamcmd_linux.tar.gz -C ~/.cache/owe-download/steamcmd
+
+# Первый вход (подтверждение в приложении Steam Guard нужно одобрить вручную)
+~/.cache/owe-download/steamcmd/steamcmd.sh +login 'your_account' +quit
+
+# Загрузка по ID или ссылке на Мастерскую
+python3 scripts/owe-download.py 824911868
+python3 scripts/owe-download.py \
+  'https://steamcommunity.com/sharedfiles/filedetails/?id=824911868'
+
+# Загрузить подписки из appworkshop_431960.acf
+python3 scripts/owe-download.py --sync
+
+# Свой каталог (плагин читает ту же переменную OWE_DOWNLOAD_DIR)
+export OWE_DOWNLOAD_DIR="$HOME/Wallpapers/WE"
+python3 scripts/owe-download.py --sync
+
+# Явный каталог, архив или каталог данных Flatpak-версии Waywallen
+python3 scripts/owe-download.py --dir "$HOME/Wallpapers/WE" 824911868
+python3 scripts/owe-download.py --archive ./steamcmd_linux.tar.gz --sync
+python3 scripts/owe-download.py --flatpak --sync
+```
+
+Материалы сохраняются в подкаталоги `<id>/` внутри `$OWE_DOWNLOAD_DIR` (по
+умолчанию `$XDG_DATA_HOME/owe-wallpapers`, то есть
+`~/.local/share/owe-wallpapers`). Waywallen автоматически обнаруживает этот
+каталог, следит за библиотеками (60 с) и показывает новые обои. Сама подписка не
+запускает загрузку: `--sync` нужно запускать вручную или по таймеру. С `--flatpak`
+загрузки, кеш и состояние входа SteamCMD хранятся в
+`~/.var/app/org.waywallen.waywallen/`, поэтому Flatpak-версия Waywallen читает их
+без дополнительных разрешений файловой системы; для этого режима выполните вход
+с `HOME="$HOME/.var/app/org.waywallen.waywallen"`.
 
 ### Автономный просмотрщик
 

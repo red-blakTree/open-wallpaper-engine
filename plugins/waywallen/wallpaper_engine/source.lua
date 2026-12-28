@@ -3,32 +3,63 @@ local workshop = import("wallpaper_engine.workshop")
 
 local M = {}
 
+function M.download_dir(ctx)
+    local env = ctx.env or function() return nil end
+    local custom = env("OWE_DOWNLOAD_DIR")
+    if type(custom) == "string" and custom ~= "" then
+        return project_util.normalize_root(custom)
+    end
+    local data = env("XDG_DATA_HOME")
+    if type(data) ~= "string" or data == "" then
+        local home = env("HOME") or ""
+        if home == "" then return nil end
+        data = home .. "/.local/share"
+    end
+    return project_util.normalize_root(data .. "/owe-wallpapers")
+end
+
 function M.auto_detect(ctx)
     local home = ctx.env("HOME") or ""
-    if home == "" then return {} end
-    local candidates = {
-        home .. "/.steam/steam",
-        home .. "/.local/share/Steam",
-        home .. "/.var/app/com.valvesoftware.Steam/data/Steam",
-    }
+    local candidates = {}
+    if home ~= "" then
+        candidates = {
+            home .. "/.steam/steam",
+            home .. "/.local/share/Steam",
+            home .. "/.var/app/com.valvesoftware.Steam/data/Steam",
+        }
+    end
     local found, seen = {}, {}
-    for _, root in ipairs(candidates) do
+    local function add(root)
         -- ~/.steam/steam is usually a symlink to ~/.local/share/Steam.
         local key = ctx.fs.canonicalize and ctx.fs.canonicalize(root) or root
-        if not seen[key] and (ctx.fs.exists(root .. project_util.WORKSHOP)
-            or ctx.fs.exists(root .. project_util.PROJECTS_REL)) then
+        key = key or root
+        if not seen[key] then
             seen[key] = true
             table.insert(found, root)
         end
     end
+    for _, root in ipairs(candidates) do
+        if ctx.fs.exists(root .. project_util.WORKSHOP)
+            or ctx.fs.exists(root .. project_util.PROJECTS_REL) then
+            add(root)
+        end
+    end
+    local downloads = M.download_dir(ctx)
+    if downloads and ctx.fs.exists(downloads) then
+        add(downloads)
+    end
     return found
 end
 
-local function scan_container(ctx, resolver, steam_root, container, name_prefix, is_workshop, entries)
+local function scan_container(
+    ctx, resolver, steam_root, container, name_prefix, is_workshop, entries, resolve_presets
+)
     if not ctx.fs.exists(container) then return end
+    local presets = is_workshop
+    if resolve_presets ~= nil then presets = resolve_presets end
     for _, dir in ipairs(ctx.fs.list_dirs(container)) do
         local id = ctx.fs.basename(dir) or dir
-        local resolved, err = resolver.scan(dir, steam_root, is_workshop)
+        local resolved, err = resolver.scan(dir, steam_root, presets)
         if resolved then
             local project = resolved.manifest
             local external_id = is_workshop and workshop.subscription_id(id) or nil
@@ -68,25 +99,39 @@ function M.scan(ctx)
     -- read it once per scan, before any entry asks about its id.
     workshop.refresh(ctx, roots)
     local resolver = project_util.resolver(ctx)
+    local downloads = M.download_dir(ctx)
+    local scanned_downloads = false
 
     for _, steam_root in ipairs(roots) do
-        local content = steam_root .. project_util.WORKSHOP
-        if not ctx.fs.exists(content) then
-            ctx.log("wallpaper_engine: no WE workshop under " .. steam_root)
+        if downloads and steam_root == downloads then
+            if not scanned_downloads then
+                -- Flat download directory: resolve presets, but keep Steam
+                -- subscription metadata (external_id, size, updates) off.
+                scan_container(ctx, resolver, steam_root, downloads, "", false, entries, true)
+                scanned_downloads = true
+            end
         else
-            scan_container(ctx, resolver, steam_root, content, "Workshop ", true, entries)
+            local content = steam_root .. project_util.WORKSHOP
+            if not ctx.fs.exists(content) then
+                ctx.log("wallpaper_engine: no WE workshop under " .. steam_root)
+            else
+                scan_container(ctx, resolver, steam_root, content, "Workshop ", true, entries)
+            end
+            for _, name in ipairs(project_util.LOCAL_DIRS) do
+                scan_container(
+                    ctx,
+                    resolver,
+                    steam_root,
+                    steam_root .. project_util.PROJECTS_REL .. "/" .. name,
+                    "",
+                    false,
+                    entries
+                )
+            end
         end
-        for _, name in ipairs(project_util.LOCAL_DIRS) do
-            scan_container(
-                ctx,
-                resolver,
-                steam_root,
-                steam_root .. project_util.PROJECTS_REL .. "/" .. name,
-                "",
-                false,
-                entries
-            )
-        end
+    end
+    if downloads and not scanned_downloads then
+        scan_container(ctx, resolver, downloads, downloads, "", false, entries, true)
     end
 
     ctx.log("wallpaper_engine: " .. #entries .. " wallpapers")

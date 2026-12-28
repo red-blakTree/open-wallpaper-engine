@@ -85,6 +85,10 @@ msgstr "解码"
 msgid "Defaults to Everyone when nothing is selected. Mature includes NSFW wallpapers."
 msgstr "未选择时默认为 Everyone。Mature 包含 NSFW 壁纸。"
 
+#: wallpaper_engine/map.lua:64
+msgid "Download command"
+msgstr "下载命令"
+
 #: wallpaper_engine/api.lua:117
 msgid "Dual 3840 x 1080"
 msgstr "双屏 3840 x 1080"
@@ -442,8 +446,8 @@ msgid "Volume"
 msgstr "音量"
 
 #: main.lua:45
-msgid "Waywallen only manages Workshop subscriptions and does not download wallpapers. Keep the Steam desktop client running to download subscribed items."
-msgstr "Waywallen 仅管理创意工坊订阅，不会下载壁纸。请保持 Steam 桌面客户端运行，以下载已订阅的项目。"
+msgid "Waywallen manages Workshop subscriptions; use `owe-download` (SteamCMD) to download items without the Steam desktop client. Downloads go to `$OWE_DOWNLOAD_DIR` (default `~/.local/share/owe-wallpapers`) and appear here automatically."
+msgstr "Waywallen 管理创意工坊订阅；使用 `owe-download`（SteamCMD）可在不运行 Steam 桌面客户端的情况下下载项目。下载内容保存到 `$OWE_DOWNLOAD_DIR`（默认 `~/.local/share/owe-wallpapers`），并会自动显示在这里。"
 
 #: wallpaper_engine/api.lua:40
 msgid "Web"

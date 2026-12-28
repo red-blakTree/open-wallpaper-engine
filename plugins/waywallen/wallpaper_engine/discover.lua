@@ -33,7 +33,7 @@ function M.details(ctx, id)
     end
     local creator = tostring(item.creator or "")
     local authors = profile.get(ctx, { creator })
-    return map.details(item, authors[creator])
+    return map.details(item, authors[creator], ctx)
 end
 
 return M

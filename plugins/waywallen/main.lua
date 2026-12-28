@@ -42,7 +42,7 @@ function M.info()
                 kind = "qr_login",
                 label = tr("Log in to Steam"),
                 browse_button_label = tr("Log in to Steam"),
-                browse_description = tr([[Waywallen only manages Workshop subscriptions and does not download wallpapers. Keep the Steam desktop client running to download subscribed items.]]),
+                browse_description = tr([[Waywallen manages Workshop subscriptions; use `owe-download` (SteamCMD) to download items without the Steam desktop client. Downloads go to `$OWE_DOWNLOAD_DIR` (default `~/.local/share/owe-wallpapers`) and appear here automatically.]]),
                 group = "steam_account",
                 group_label = steam_account_group,
                 order = 21,

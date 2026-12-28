@@ -85,6 +85,10 @@ msgstr "Декодирование"
 msgid "Defaults to Everyone when nothing is selected. Mature includes NSFW wallpapers."
 msgstr "Если ничего не выбрано, по умолчанию отображаются обои категории «Для всех». Категория «Для взрослых» включает NSFW-обои."
 
+#: wallpaper_engine/map.lua:64
+msgid "Download command"
+msgstr "Команда загрузки"
+
 #: wallpaper_engine/api.lua:117
 msgid "Dual 3840 x 1080"
 msgstr "Два монитора, 3840 x 1080"
@@ -442,8 +446,8 @@ msgid "Volume"
 msgstr "Громкость"
 
 #: main.lua:45
-msgid "Waywallen only manages Workshop subscriptions and does not download wallpapers. Keep the Steam desktop client running to download subscribed items."
-msgstr "Waywallen только управляет подписками в Мастерской и не загружает обои. Не закрывайте клиент Steam: он загружает материалы, на которые вы подписались."
+msgid "Waywallen manages Workshop subscriptions; use `owe-download` (SteamCMD) to download items without the Steam desktop client. Downloads go to `$OWE_DOWNLOAD_DIR` (default `~/.local/share/owe-wallpapers`) and appear here automatically."
+msgstr "Waywallen управляет подписками в Мастерской; для загрузки материалов без клиента Steam используйте `owe-download` (SteamCMD). Загрузки сохраняются в `$OWE_DOWNLOAD_DIR` (по умолчанию `~/.local/share/owe-wallpapers`) и автоматически появляются здесь."
 
 #: wallpaper_engine/api.lua:40
 msgid "Web"

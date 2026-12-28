@@ -44,12 +44,24 @@ function M.search_item(item, authors)
     }
 end
 
-local function fields(item)
+local function fields(item, ctx)
     local out = {}
     local function field(key, label, value)
         if value ~= nil then
             table.insert(out, { key = key, label = label, value = tostring(value) })
         end
+    end
+    local id = tostring(item.publishedfileid or "")
+    if id ~= "" then
+        local command = "python3 scripts/owe-download.py"
+        if ctx and ctx.env then
+            local flatpak_id = ctx.env("FLATPAK_ID")
+            if (type(flatpak_id) == "string" and flatpak_id ~= "")
+                or ctx.env("container") == "flatpak" then
+                command = command .. " --flatpak"
+            end
+        end
+        field("download_command", tr("Download command"), command .. " " .. id)
     end
     field("subscribers", tr("Subscribers"), item.subscriptions or item.lifetime_subscriptions)
     field("favorites", tr("Favorites"), item.favorited)
@@ -57,7 +69,7 @@ local function fields(item)
     return out
 end
 
-function M.details(item, author)
+function M.details(item, author, ctx)
     local creator = api.artist_id(item.creator)
     author = author or {}
     return {
@@ -68,7 +80,7 @@ function M.details(item, author)
         description = item.description or item.short_description or item.file_description or "",
         size = tostring(item.file_size or ""),
         tags = tag_names(item),
-        fields = fields(item),
+        fields = fields(item, ctx),
         web_url = "https://steamcommunity.com/sharedfiles/filedetails/?id=" ..
             tostring(item.publishedfileid or ""),
     }
