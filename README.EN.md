@@ -31,7 +31,7 @@ Downloading still requires a Steam account that owns Wallpaper Engine: the
 first SteamCMD login needs the password and Steam Guard code (and mobile
 confirmation if enabled); SteamCMD caches the session afterwards.
 
-Prerequisites: Python 3, and either a system `steamcmd` or the repository's
+Prerequisites: Python 3.10+, and either a system `steamcmd` or the repository's
 `steamcmd_linux.tar.gz` (`--archive`). The bundled 32-bit binary needs 32-bit
 glibc (`glibc-32bit` on openSUSE, `glibc.i686` on Fedora, `libc6:i386` on
 Debian/Ubuntu).

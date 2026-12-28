@@ -34,7 +34,7 @@ Waywallen может находить обои Мастерской без кл�
 потребуются пароль и код Steam Guard (и подтверждение в мобильном приложении,
 если оно включено); далее SteamCMD кеширует сеанс.
 
-Требуется Python 3 и системный `steamcmd` либо `steamcmd_linux.tar.gz` из
+Требуется Python 3.10+ и системный `steamcmd` либо `steamcmd_linux.tar.gz` из
 репозитория (`--archive`). Встроенному 32-битному бинарному файлу нужна 32-битная
 glibc (`glibc-32bit` в openSUSE, `glibc.i686` в Fedora, `libc6:i386` в
 Debian/Ubuntu).

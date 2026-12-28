@@ -21,3 +21,13 @@ jobs:
         uses: hypengw/lito-action@v0.1.3
         with:
           command: format-check
+
+  python:
+    name: Python tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run downloader tests
+        run: python3 -W default -m unittest discover -s tests -p 'owe_download_tests.py' -v

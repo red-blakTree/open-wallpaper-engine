@@ -30,7 +30,7 @@ Waywallen 可以在不运行 Steam 桌面客户端的情况下发现创意工坊
 需要输入密码和 Steam Guard 验证码（如果启用了手机令牌，还需要在手机应用中确认）；
 之后 SteamCMD 会缓存登录会话。
 
-前置条件：Python 3，以及系统自带的 `steamcmd` 或仓库中的
+前置条件：Python 3.10+，以及系统自带的 `steamcmd` 或仓库中的
 `steamcmd_linux.tar.gz`（`--archive`）。仓库自带的 32 位程序需要 32 位 glibc
 （openSUSE 为 `glibc-32bit`，Fedora 为 `glibc.i686`，Debian/Ubuntu 为
 `libc6:i386`）。
