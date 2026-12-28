@@ -31,6 +31,8 @@ with Path(os.environ["FAKE_LOG"]).open("a") as fh:
         "home": os.environ.get("HOME"),
         "xdg_cache": os.environ.get("XDG_CACHE_HOME"),
         "xdg_data": os.environ.get("XDG_DATA_HOME"),
+        "has_password_env": "STEAMCMD_PASSWORD" in os.environ,
+        "has_guard_env": "STEAMCMD_GUARD_CODE" in os.environ,
     }) + "\\n")
 force = args[args.index("+force_install_dir") + 1]
 ids = []
@@ -119,6 +121,7 @@ class ParseItemIdTests(unittest.TestCase):
             "https://example.com/sharedfiles/filedetails/?id=123",
             "https://steamcommunity.com/sharedfiles/filedetails/?id=0",
             "https://steamcommunity.com/sharedfiles/filedetails/?id=1" + "0" * 20,
+            "https://steamcommunity.com/sharedfiles/filedetails_evil/?id=123",
             "https://steamcommunity.com/workshop/filedetails/?id=123",
         ]
         for text in invalid:
@@ -175,6 +178,7 @@ class ParseAcfTests(unittest.TestCase):
             '"AppWorkshop" { "WorkshopItemDetails" { "1" { "subscribedby" "765" } } } }',
             '"AppWorkshop" { "WorkshopItemDetails" { "1" { "title" "unterminated } } }',
             '"AppWorkshop" { "WorkshopItemDetails" { "1" { "subscribedby" ',
+            '"AppWorkshop" { "WorkshopItemDetails" { "1" { "subscribedby" } "2" { "subscribedby" "765" } } }',
             '"SomethingElse" { "foo" "bar" }',
         ]
         for text in malformed:
@@ -293,6 +297,10 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("Steam Mobile app" in hint for hint in hints))
         self.assertFalse(any("STEAMCMD_PASSWORD" in hint for hint in hints))
 
+    def test_zero_exit_missing_item_includes_log_tail(self):
+        hints = owe.diagnostics(["some steamcmd output"], 0)
+        self.assertTrue(any("some steamcmd output" in hint for hint in hints))
+
 
 class ExtractArchiveTests(unittest.TestCase):
     def test_valid_archive_preserves_and_fixes_permissions(self):
@@ -312,6 +320,17 @@ class ExtractArchiveTests(unittest.TestCase):
             self.assertTrue(os.access(target / "steamcmd.sh", os.X_OK))
             self.assertTrue(os.access(target / "linux32/steamcmd", os.X_OK))
             self.assertEqual((target / "linux32/lib.so").stat().st_mode & 0o777, 0o644)
+
+    def test_replaces_existing_stale_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = make_archive(root / "steamcmd.tar.gz", {"steamcmd.sh": b"#!/bin/sh\n"})
+            target = root / "cache" / "steamcmd"
+            target.mkdir(parents=True)
+            (target / "stale.txt").write_text("old", encoding="utf-8")
+            owe.extract_archive(archive, target)
+            self.assertFalse((target / "stale.txt").exists())
+            self.assertTrue((target / "steamcmd.sh").is_file())
 
     def test_rejects_unsafe_members(self):
         cases = [
@@ -452,6 +471,8 @@ class EndToEndTests(unittest.TestCase):
         self.assertIn("alice", call["argv"])
         self.assertEqual(call["stdin"], "secret-password-123\nABCDEF\n")
         self.assertNotIn("secret-password-123", " ".join(call["argv"]))
+        self.assertFalse(call["has_password_env"])
+        self.assertFalse(call["has_guard_env"])
 
     def test_list_and_usage_errors(self):
         code, out, err = self.run_cli(["--dir", str(self.directory), "--list"])
@@ -581,6 +602,16 @@ class CachedUserTests(unittest.TestCase):
                 owe, "prompt_guard_code", return_value="GD123"
             ):
                 self.assertEqual(owe.credential_payload(False, "alice"), "pw\nGD123\n")
+
+    def test_uncached_user_without_tty_requires_env_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = clean_env(HOME=str(tmp))
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch(
+                "sys.stdin.isatty", return_value=False
+            ):
+                with self.assertRaises(owe.UsageError) as caught:
+                    owe.credential_payload(False, "alice")
+            self.assertIn("STEAMCMD_PASSWORD", str(caught.exception))
 
     def test_multiple_cached_users_require_explicit_choice(self):
         with tempfile.TemporaryDirectory() as tmp:

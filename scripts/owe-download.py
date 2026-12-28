@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Download Wallpaper Engine Workshop items without the Steam desktop client.
 
+Requires Python 3.10+.
+
 Uses Valve's steamcmd to fetch items into a staging directory, then moves each
 completed item into a flat, configurable directory discovered by Waywallen.
 Credentials are passed to steamcmd over stdin only, never in argv or logs.
@@ -53,8 +55,9 @@ def parse_item_id(text: str) -> str:
     except ValueError as exc:
         raise ValueError(f"无效的壁纸 ID 或链接：{text!r}") from exc
     host = (parsed.hostname or "").lower()
-    if host in ("steamcommunity.com", "www.steamcommunity.com") and parsed.path.startswith(
-        "/sharedfiles/filedetails"
+    if host in ("steamcommunity.com", "www.steamcommunity.com") and (
+        parsed.path == "/sharedfiles/filedetails"
+        or parsed.path.startswith("/sharedfiles/filedetails/")
     ):
         ids = parse_qs(parsed.query).get("id")
         if ids and ITEM_ID_RE.fullmatch(ids[0]):
@@ -102,7 +105,7 @@ def parse_keyvalues(text: str) -> dict | None:
             stack.append(node)
             pos += 1
         elif char == "}":
-            if len(stack) == 1:
+            if len(stack) == 1 or pending is not None:
                 return None
             stack.pop()
             pos += 1
@@ -285,11 +288,15 @@ def extract_archive(archive: Path, target: Path) -> None:
                 with src, dest.open("wb") as out:
                     shutil.copyfileobj(src, out, length=1024 * 1024)
                 mode = (member.mode or 0o644) & 0o777
-                if raw in STEAMCMD_ENTRIES:
+                if "/".join(parts) in STEAMCMD_ENTRIES:
                     mode |= 0o111
                 dest.chmod(mode)
         if steamcmd_in_dir(tmp) is None:
             raise ValueError("压缩包中未找到 steamcmd.sh 或 steamcmd")
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        elif target.exists() or target.is_symlink():
+            target.unlink()
         os.replace(tmp, target)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -384,13 +391,19 @@ def prompt_guard_code() -> str:
         raise UsageError("无法读取 Steam Guard 验证码：请设置 STEAMCMD_GUARD_CODE") from exc
 
 
-def credential_payload(anonymous: bool, username: str, args=None) -> str:
+def credential_payload(anonymous: bool, username: str, args=None, cached: bool | None = None) -> str:
     if anonymous:
         return ""
-    cached = username in cached_usernames(args)
+    if cached is None:
+        cached = username in cached_usernames(args)
     password = os.environ.get("STEAMCMD_PASSWORD") or None
     guard = os.environ.get("STEAMCMD_GUARD_CODE") or None
-    if not cached and password is None and guard is None and sys.stdin.isatty():
+    if not cached and password is None and guard is None:
+        if not sys.stdin.isatty():
+            raise UsageError(
+                "没有缓存的 Steam 登录凭据，也无法交互输入：请设置 STEAMCMD_PASSWORD"
+                "（需要时再设置 STEAMCMD_GUARD_CODE），或先用 steamcmd 登录一次"
+            )
         password = prompt_password()
         guard = prompt_guard_code()
     if not password and not guard:
@@ -421,9 +434,13 @@ def run_steamcmd(
         if proc.stdin is not None:
             try:
                 proc.stdin.write(payload)
-                proc.stdin.close()
             except BrokenPipeError:
                 pass
+            finally:
+                try:
+                    proc.stdin.close()
+                except BrokenPipeError:
+                    pass
         tail: deque[str] = deque(maxlen=LOG_TAIL)
         assert proc.stdout is not None
         with proc.stdout as output:
@@ -463,7 +480,7 @@ def diagnostics(logs: list[str], returncode: int | None) -> list[str]:
         and re.search(r"cannot execute: required file not found|No such file or directory", text, re.IGNORECASE)
     ):
         hints.append(GLIBC_HINT)
-    if returncode not in (0, None) and not hints:
+    if not hints and logs:
         hints.append("steamcmd 输出末尾：\n" + "\n".join(logs[-10:]))
     return hints
 
@@ -556,9 +573,9 @@ def run(args) -> int:
     cache = resolve_cache_dir(args)
     staging = cache / "staging"
 
+    cached = [] if anonymous else cached_usernames(args)
     username = args.user or os.environ.get("STEAMCMD_USER") or ""
     if not anonymous and not username:
-        cached = cached_usernames(args)
         if len(cached) == 1:
             username = cached[0]
         elif len(cached) > 1:
@@ -589,10 +606,12 @@ def run(args) -> int:
             return 0
 
         steamcmd = find_steamcmd(args, cache, dry_run=False)
-        payload = credential_payload(anonymous, username, args)
+        payload = credential_payload(anonymous, username, args, username in cached)
         secrets = payload.splitlines()
         cmd = build_command(steamcmd, staging, anonymous, username, missing)
         proc_env = os.environ.copy()
+        proc_env.pop("STEAMCMD_PASSWORD", None)
+        proc_env.pop("STEAMCMD_GUARD_CODE", None)
         if args.flatpak:
             sandbox = flatpak_home()
             proc_env["HOME"] = str(sandbox)
